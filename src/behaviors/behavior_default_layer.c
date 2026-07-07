@@ -44,6 +44,9 @@ static int save_default_layer_setting(uint8_t layer, struct zmk_endpoint_instanc
             __ASSERT(endpoint.ble.profile_index < ZMK_ENDPOINT_BLE_COUNT, "Unreachable");
             default_layers.ble[endpoint.ble.profile_index] = layer;
             break;
+
+        case ZMK_TRANSPORT_NONE:
+            break;
     }
 
     int ret = settings_save_one("default_layer/settings", &default_layers, sizeof(default_layers));
@@ -74,9 +77,12 @@ static int apply_default_layer_config(struct zmk_endpoint_instance endpoint) {
             __ASSERT(endpoint.ble.profile_index < ZMK_ENDPOINT_BLE_COUNT, "Unreachable");
             layer = default_layers.ble[endpoint.ble.profile_index];
             break;
+
+        case ZMK_TRANSPORT_NONE:
+            break;
     }
 
-    int ret = zmk_keymap_layer_to(layer);
+    int ret = zmk_keymap_layer_to(layer, true);
     if (ret < 0) {
         LOG_WRN("Could not apply default layer from settings. Perhaps number of layers changed since configuration was saved.");
         return ret;
@@ -122,7 +128,7 @@ static int default_layer_init(void) {
 
     settings_load_subtree("default_layer");
 
-    return apply_default_layer_config(zmk_endpoints_selected());
+    return apply_default_layer_config(zmk_endpoint_get_selected());
 }
 SYS_INIT(default_layer_init, APPLICATION, CONFIG_APPLICATION_INIT_PRIORITY);
 
@@ -139,7 +145,7 @@ static int on_keymap_binding_pressed(
     struct zmk_behavior_binding_event event
 ) {
     int ret = 0;
-    struct zmk_endpoint_instance endpoint = zmk_endpoints_selected();
+    struct zmk_endpoint_instance endpoint = zmk_endpoint_get_selected();
 
     ret = save_default_layer_setting(binding->param1, endpoint);
     if (ret < 0) {
